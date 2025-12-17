@@ -67,16 +67,37 @@ function resolveGlobRecursive(currentDir: string, patterns: string[]): string[] 
   try {
     const entries = readdirSync(currentDir, { withFileTypes: true })
 
-    for (const entry of entries) {
-      if (entry.name.startsWith(".")) continue
+    // Handle ** (globstar) - matches zero or more directories
+    if (currentPattern === "**") {
+      // Try matching zero directories (skip ** and try next pattern)
+      if (remainingPatterns.length > 0) {
+        results.push(...resolveGlobRecursive(currentDir, remainingPatterns))
+      }
 
-      if (matchesGlobSegment(entry.name, currentPattern)) {
-        const fullPath = resolve(currentDir, entry.name)
+      // Try matching one or more directories (descend and keep **)
+      for (const entry of entries) {
+        if (entry.name.startsWith(".")) continue
+        if (entry.isDirectory()) {
+          const fullPath = resolve(currentDir, entry.name)
+          // Keep ** pattern to allow matching more levels
+          results.push(...resolveGlobRecursive(fullPath, patterns))
+        }
+      }
+    } else {
+      // Normal pattern matching (*, ?, literal)
+      // Only skip hidden files if pattern doesn't explicitly target them
+      const patternTargetsDotfiles = currentPattern.startsWith(".")
+      for (const entry of entries) {
+        if (entry.name.startsWith(".") && !patternTargetsDotfiles) continue
 
-        if (remainingPatterns.length === 0) {
-          results.push(fullPath)
-        } else if (entry.isDirectory()) {
-          results.push(...resolveGlobRecursive(fullPath, remainingPatterns))
+        if (matchesGlobSegment(entry.name, currentPattern)) {
+          const fullPath = resolve(currentDir, entry.name)
+
+          if (remainingPatterns.length === 0) {
+            results.push(fullPath)
+          } else if (entry.isDirectory()) {
+            results.push(...resolveGlobRecursive(fullPath, remainingPatterns))
+          }
         }
       }
     }
