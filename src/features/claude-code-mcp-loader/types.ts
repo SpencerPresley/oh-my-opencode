@@ -1,4 +1,4 @@
-export type McpScope = "user" | "project" | "local"
+export type McpScope = "user" | "project" | "local" | "plugin"
 
 export interface ClaudeCodeMcpServer {
   type?: "http" | "sse" | "stdio"

@@ -4,6 +4,7 @@ import { join } from "path"
 import { parseFrontmatter } from "../../shared/frontmatter"
 import { sanitizeModelField } from "../../shared/model-sanitizer"
 import { resolveSymlink } from "../../shared/file-utils"
+import { resolveGlobPathsForDirs } from "../../shared/path-utils"
 import type { CommandDefinition } from "../claude-code-command-loader/types"
 import type { SkillScope, SkillMetadata, LoadedSkillAsCommand } from "./types"
 
@@ -77,6 +78,25 @@ export function loadProjectSkillsAsCommands(): Record<string, CommandDefinition>
   const projectSkillsDir = join(process.cwd(), ".claude", "skills")
   const skills = loadSkillsFromDir(projectSkillsDir, "project")
   return skills.reduce((acc, skill) => {
+    acc[skill.name] = skill.definition
+    return acc
+  }, {} as Record<string, CommandDefinition>)
+}
+
+export async function loadAdditionalSkillsAsCommands(
+  patterns: string[]
+): Promise<Record<string, CommandDefinition>> {
+  const allSkills: LoadedSkillAsCommand[] = []
+
+  for (const pattern of patterns) {
+    const dirs = await resolveGlobPathsForDirs(pattern)
+    for (const dir of dirs) {
+      const skills = loadSkillsFromDir(dir, "plugin")
+      allSkills.push(...skills)
+    }
+  }
+
+  return allSkills.reduce((acc, skill) => {
     acc[skill.name] = skill.definition
     return acc
   }, {} as Record<string, CommandDefinition>)

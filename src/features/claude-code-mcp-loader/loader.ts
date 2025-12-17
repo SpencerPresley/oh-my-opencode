@@ -9,6 +9,7 @@ import type {
 } from "./types"
 import { transformMcpServer } from "./transformer"
 import { log } from "../../shared/logger"
+import { resolveGlobPathsForFiles } from "../../shared/path-utils"
 
 interface McpConfigPath {
   path: string
@@ -86,4 +87,45 @@ export function formatLoadedServersForToast(
   return loadedServers
     .map((server) => `${server.name} (${server.scope})`)
     .join(", ")
+}
+
+export async function loadAdditionalMcpConfigs(
+  patterns: string[]
+): Promise<McpLoadResult> {
+  const servers: McpLoadResult["servers"] = {}
+  const loadedServers: LoadedMcpServer[] = []
+
+  for (const pattern of patterns) {
+    const files = await resolveGlobPathsForFiles(pattern)
+
+    for (const filePath of files) {
+      const config = await loadMcpConfigFile(filePath)
+      if (!config?.mcpServers) continue
+
+      for (const [name, serverConfig] of Object.entries(config.mcpServers)) {
+        if (serverConfig.disabled) {
+          log(`Skipping disabled MCP server "${name}"`, { path: filePath })
+          continue
+        }
+
+        try {
+          const transformed = transformMcpServer(name, serverConfig)
+          servers[name] = transformed
+
+          const existingIndex = loadedServers.findIndex((s) => s.name === name)
+          if (existingIndex !== -1) {
+            loadedServers.splice(existingIndex, 1)
+          }
+
+          loadedServers.push({ name, scope: "plugin", config: transformed })
+
+          log(`Loaded MCP server "${name}" from plugin`, { path: filePath })
+        } catch (error) {
+          log(`Failed to transform MCP server "${name}"`, error)
+        }
+      }
+    }
+  }
+
+  return { servers, loadedServers }
 }

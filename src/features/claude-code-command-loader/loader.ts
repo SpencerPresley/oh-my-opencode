@@ -4,6 +4,7 @@ import { join, basename } from "path"
 import { parseFrontmatter } from "../../shared/frontmatter"
 import { sanitizeModelField } from "../../shared/model-sanitizer"
 import { isMarkdownFile } from "../../shared/file-utils"
+import { resolveGlobPathsForDirs } from "../../shared/path-utils"
 import type { CommandScope, CommandDefinition, CommandFrontmatter, LoadedCommand } from "./types"
 
 function loadCommandsFromDir(commandsDir: string, scope: CommandScope): LoadedCommand[] {
@@ -89,4 +90,20 @@ export function loadOpencodeProjectCommands(): Record<string, CommandDefinition>
   const opencodeProjectDir = join(process.cwd(), ".opencode", "command")
   const commands = loadCommandsFromDir(opencodeProjectDir, "opencode-project")
   return commandsToRecord(commands)
+}
+
+export async function loadAdditionalCommands(
+  patterns: string[]
+): Promise<Record<string, CommandDefinition>> {
+  const allCommands: LoadedCommand[] = []
+
+  for (const pattern of patterns) {
+    const dirs = await resolveGlobPathsForDirs(pattern)
+    for (const dir of dirs) {
+      const commands = loadCommandsFromDir(dir, "plugin")
+      allCommands.push(...commands)
+    }
+  }
+
+  return commandsToRecord(allCommands)
 }

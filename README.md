@@ -809,6 +809,104 @@ Add LSP servers via the `lsp` option in `~/.config/opencode/oh-my-opencode.json`
 
 Each server supports: `command`, `extensions`, `priority`, `env`, `initialization`, `disabled`.
 
+### Plugin Paths (Claude Code Marketplace Support)
+
+**This feature enables OpenCode to use commands, skills, agents, and MCPs installed from Claude Code marketplaces.**
+
+When you install plugins from Claude Code's marketplace or other Claude Code-compatible package managers, they typically get cached in `~/.claude/plugins/cache/`. This configuration option tells oh-my-opencode to scan those directories and load the plugins automatically.
+
+```json
+{
+  "plugin_paths": {
+    "commands": ["~/.claude/plugins/cache/*/commands"],
+    "skills": ["~/.claude/plugins/cache/*/skills"],
+    "agents": ["~/.claude/plugins/cache/*/agents"],
+    "mcp": ["~/.claude/plugins/cache/*/.mcp.json"]
+  }
+}
+```
+
+| Option     | Description                                                    |
+| ---------- | -------------------------------------------------------------- |
+| `commands` | Array of glob patterns for directories containing command `.md` files |
+| `skills`   | Array of glob patterns for directories containing skill subdirectories with `SKILL.md` |
+| `agents`   | Array of glob patterns for directories containing agent `.md` files |
+| `mcp`      | Array of glob patterns for `.mcp.json` files to load |
+
+**Precedence**: Plugin paths are loaded first (lowest priority), then user/project paths override them. This means your local customizations always win.
+
+**Use cases**:
+- **Claude Code Marketplace**: Use plugins installed via Claude Code's marketplace in OpenCode
+- **Shared plugin cache**: Share plugins across projects via a central cache directory
+- **Third-party plugins**: Load plugins from any package manager that uses the Claude Code plugin format
+- **Organization plugins**: Maintain organization-wide plugin collections in a shared directory
+
+<details>
+<summary>Instructions for LLM Agents (click to expand)</summary>
+
+If you're an LLM Agent helping configure plugin paths for Claude Code marketplace support, follow these steps:
+
+#### Step 1: Check if user has Claude Code plugins installed
+
+```bash
+if [ -d ~/.claude/plugins/cache ] && [ "$(ls -A ~/.claude/plugins/cache 2>/dev/null)" ]; then
+    echo "Found Claude Code plugins:"
+    ls -la ~/.claude/plugins/cache/
+else
+    echo "No Claude Code plugins found in ~/.claude/plugins/cache/"
+    echo "User may not have installed any marketplace plugins yet."
+fi
+```
+
+#### Step 2: Configure plugin_paths
+
+If plugins exist, add the following to `~/.config/opencode/oh-my-opencode.json` or `.opencode/oh-my-opencode.json`:
+
+```json
+{
+  "plugin_paths": {
+    "commands": ["~/.claude/plugins/cache/*/commands"],
+    "skills": ["~/.claude/plugins/cache/*/skills"],
+    "agents": ["~/.claude/plugins/cache/*/agents"],
+    "mcp": ["~/.claude/plugins/cache/*/.mcp.json"]
+  }
+}
+```
+
+Use `jq` to merge if config already exists:
+
+```bash
+CONFIG_FILE=~/.config/opencode/oh-my-opencode.json
+
+if [ -f "$CONFIG_FILE" ]; then
+    jq '. + {
+      "plugin_paths": {
+        "commands": ["~/.claude/plugins/cache/*/commands"],
+        "skills": ["~/.claude/plugins/cache/*/skills"],
+        "agents": ["~/.claude/plugins/cache/*/agents"],
+        "mcp": ["~/.claude/plugins/cache/*/.mcp.json"]
+      }
+    }' "$CONFIG_FILE" > /tmp/omo-config.json && mv /tmp/omo-config.json "$CONFIG_FILE"
+else
+    mkdir -p ~/.config/opencode
+    echo '{
+      "plugin_paths": {
+        "commands": ["~/.claude/plugins/cache/*/commands"],
+        "skills": ["~/.claude/plugins/cache/*/skills"],
+        "agents": ["~/.claude/plugins/cache/*/agents"],
+        "mcp": ["~/.claude/plugins/cache/*/.mcp.json"]
+      }
+    }' > "$CONFIG_FILE"
+fi
+```
+
+#### Step 3: Verify
+
+Restart OpenCode and verify the plugins are loaded. The user should see their marketplace-installed commands, skills, and agents available.
+
+**Note**: If the user has plugins in a different location, adjust the glob patterns accordingly. The patterns support `*` wildcards and `~` for home directory expansion.
+
+</details>
 
 ## Author's Note
 

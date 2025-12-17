@@ -28,16 +28,19 @@ import {
   loadProjectCommands,
   loadOpencodeGlobalCommands,
   loadOpencodeProjectCommands,
+  loadAdditionalCommands,
 } from "./features/claude-code-command-loader";
 import {
   loadUserSkillsAsCommands,
   loadProjectSkillsAsCommands,
+  loadAdditionalSkillsAsCommands,
 } from "./features/claude-code-skill-loader";
 import {
   loadUserAgents,
   loadProjectAgents,
+  loadAdditionalAgents,
 } from "./features/claude-code-agent-loader";
-import { loadMcpConfigs } from "./features/claude-code-mcp-loader";
+import { loadMcpConfigs, loadAdditionalMcpConfigs } from "./features/claude-code-mcp-loader";
 import {
   setCurrentSession,
   setMainSession,
@@ -303,6 +306,9 @@ const OhMyOpenCodePlugin: Plugin = async (ctx) => {
 
       const userAgents = (pluginConfig.claude_code?.agents ?? true) ? loadUserAgents() : {};
       const projectAgents = (pluginConfig.claude_code?.agents ?? true) ? loadProjectAgents() : {};
+      const pluginAgents = pluginConfig.plugin_paths?.agents
+        ? await loadAdditionalAgents(pluginConfig.plugin_paths.agents)
+        : {};
 
       const isOmoEnabled = pluginConfig.omo_agent?.disabled !== true;
 
@@ -328,6 +334,7 @@ const OhMyOpenCodePlugin: Plugin = async (ctx) => {
           OmO: builtinAgents.OmO,
           "OmO-Plan": omoPlanConfig,
           ...Object.fromEntries(Object.entries(builtinAgents).filter(([k]) => k !== "OmO")),
+          ...pluginAgents,
           ...userAgents,
           ...projectAgents,
           ...config.agent,
@@ -337,6 +344,7 @@ const OhMyOpenCodePlugin: Plugin = async (ctx) => {
       } else {
         config.agent = {
           ...builtinAgents,
+          ...pluginAgents,
           ...userAgents,
           ...projectAgents,
           ...config.agent,
@@ -371,10 +379,14 @@ const OhMyOpenCodePlugin: Plugin = async (ctx) => {
       const mcpResult = (pluginConfig.claude_code?.mcp ?? true)
         ? await loadMcpConfigs()
         : { servers: {} };
+      const pluginMcpResult = pluginConfig.plugin_paths?.mcp
+        ? await loadAdditionalMcpConfigs(pluginConfig.plugin_paths.mcp)
+        : { servers: {} };
       config.mcp = {
         ...config.mcp,
         ...createBuiltinMcps(pluginConfig.disabled_mcps),
         ...mcpResult.servers,
+        ...pluginMcpResult.servers,
       };
 
       const userCommands = (pluginConfig.claude_code?.commands ?? true) ? loadUserCommands() : {};
@@ -384,8 +396,16 @@ const OhMyOpenCodePlugin: Plugin = async (ctx) => {
       const opencodeProjectCommands = loadOpencodeProjectCommands();
       const userSkills = (pluginConfig.claude_code?.skills ?? true) ? loadUserSkillsAsCommands() : {};
       const projectSkills = (pluginConfig.claude_code?.skills ?? true) ? loadProjectSkillsAsCommands() : {};
+      const pluginCommands = pluginConfig.plugin_paths?.commands
+        ? await loadAdditionalCommands(pluginConfig.plugin_paths.commands)
+        : {};
+      const pluginSkills = pluginConfig.plugin_paths?.skills
+        ? await loadAdditionalSkillsAsCommands(pluginConfig.plugin_paths.skills)
+        : {};
 
       config.command = {
+        ...pluginCommands,
+        ...pluginSkills,
         ...userCommands,
         ...userSkills,
         ...opencodeGlobalCommands,
@@ -567,4 +587,5 @@ export type {
   AgentOverrides,
   McpName,
   HookName,
+  PluginPathsConfig,
 } from "./config";

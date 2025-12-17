@@ -4,6 +4,7 @@ import { join, basename } from "path"
 import type { AgentConfig } from "@opencode-ai/sdk"
 import { parseFrontmatter } from "../../shared/frontmatter"
 import { isMarkdownFile } from "../../shared/file-utils"
+import { resolveGlobPathsForDirs } from "../../shared/path-utils"
 import type { AgentScope, AgentFrontmatter, LoadedAgent } from "./types"
 
 function parseToolsConfig(toolsStr?: string): Record<string, boolean> | undefined {
@@ -84,6 +85,26 @@ export function loadProjectAgents(): Record<string, AgentConfig> {
 
   const result: Record<string, AgentConfig> = {}
   for (const agent of agents) {
+    result[agent.name] = agent.config
+  }
+  return result
+}
+
+export async function loadAdditionalAgents(
+  patterns: string[]
+): Promise<Record<string, AgentConfig>> {
+  const allAgents: LoadedAgent[] = []
+
+  for (const pattern of patterns) {
+    const dirs = await resolveGlobPathsForDirs(pattern)
+    for (const dir of dirs) {
+      const agents = loadAgentsFromDir(dir, "plugin")
+      allAgents.push(...agents)
+    }
+  }
+
+  const result: Record<string, AgentConfig> = {}
+  for (const agent of allAgents) {
     result[agent.name] = agent.config
   }
   return result
